@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'none'; script-src 'self' https://unpkg.com https://translate.google.com https://translate.googleapis.com; style-src 'self' 'unsafe-inline' https://unpkg.com https://translate.googleapis.com https://translate.google.com; img-src 'self' data: blob: https:; font-src 'self' data: https://tiles.openfreemap.org; connect-src 'self' https://tiles.openfreemap.org https://*.wikipedia.org https://translate.googleapis.com https://translate.google.com; frame-src https://translate.google.com; worker-src 'self' blob:;"
+    />
+    <title>Whole Japan Trip Planning Service</title>
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.9.0/dist/maplibre-gl.css" />
+    <link rel="stylesheet" href="./styles.css?v=18" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="map-stage" aria-label="일본 지도" data-i18n-aria-label="map.aria">
+        <div id="map" class="map-canvas"></div>
+        <div id="mapLoading" class="map-loading" role="status" aria-live="polite">
+          <strong data-i18n="loading.title">지도 준비 중</strong>
+          <span data-i18n="loading.body">일본 도도부현 경계와 여행 데이터를 불러오고 있습니다.</span>
+        </div>
+
+        <div class="search-panel" role="search">
+          <label class="search-label" for="placeSearch" data-i18n="search.label">지역 검색</label>
+          <div class="search-row">
+            <input id="placeSearch" class="search-input" type="search" autocomplete="off" placeholder="도쿄, 오사카, 교토..." data-i18n-placeholder="search.placeholder" list="placeOptions" />
+            <button id="searchButton" class="search-button" type="button" data-i18n="search.button">검색</button>
+          </div>
+          <datalist id="placeOptions"></datalist>
+          <p id="searchStatus" class="search-status" aria-live="polite" data-i18n="search.status.ready">일본 중심 벡터 지도입니다.</p>
+          <div id="categoryFilters" class="category-filters" aria-label="장소 카테고리" data-i18n-aria-label="category.aria"></div>
+          <div class="region-tool">
+            <button id="openRegionModalButton" class="region-open-button" type="button" data-i18n="region.open">여행 지역 선택</button>
+            <p id="selectedRegionLabel" class="selected-region-label" data-i18n="region.selected.all">전국 보기</p>
+          </div>
+          <div class="language-tool google-language-tool">
+            <span data-i18n="language.label">언어</span>
+            <div id="googleTranslateElement" class="google-translate-element"></div>
+          </div>
+          <p class="language-note" data-i18n="language.note">Google Translate로 화면의 문구를 번역합니다.</p>
+        </div>
+
+        <div id="regionModal" class="region-modal" hidden>
+          <div class="region-dialog" role="dialog" aria-modal="true" aria-labelledby="regionDialogTitle">
+            <div class="region-dialog-header">
+              <div>
+                <p class="planner-kicker" data-i18n="region.dialog.kicker">Area Focus</p>
+                <h2 id="regionDialogTitle" data-i18n="region.dialog.title">원하는 지역을 고르세요</h2>
+              </div>
+              <button id="closeRegionModalButton" class="modal-close-button" type="button" title="닫기" data-i18n-title="common.close">×</button>
+            </div>
+            <div id="regionGrid" class="region-grid"></div>
+          </div>
+        </div>
+        <aside class="planner-panel" aria-label="여행 일정" data-i18n-aria-label="planner.aria">
+          <div class="planner-header">
+            <div>
+              <p class="planner-kicker" data-i18n="planner.kicker">Trip Planner</p>
+              <h1 data-i18n="planner.title">일정 만들기</h1>
+            </div>
+            <button id="addDayButton" class="icon-command" type="button" title="일차 추가" data-i18n-title="planner.addDay">+</button>
+          </div>
+
+          <div class="planner-target">
+            <label>
+              <span data-i18n="planner.targetDay">추가할 날짜</span>
+              <select id="targetDaySelect"></select>
+            </label>
+            <label>
+              <span data-i18n="planner.slot">시간대</span>
+              <select id="targetSlotSelect">
+                <option value="morning" data-i18n="slot.morning">오전</option>
+                <option value="lunch" data-i18n="slot.lunch">점심</option>
+                <option value="afternoon" selected data-i18n="slot.afternoon">오후</option>
+                <option value="evening" data-i18n="slot.evening">저녁</option>
+                <option value="night" data-i18n="slot.night">밤</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="planner-view">
+            <button id="showAllButton" class="view-button is-active" type="button" data-i18n="view.all">전체</button>
+            <button id="showFavoritesButton" class="view-button" type="button" data-i18n="view.favorites">찜만</button>
+            <button id="showScheduleButton" class="view-button" type="button" data-i18n="view.schedule">일정만</button>
+          </div>
+
+          <div id="dayTabs" class="day-tabs" aria-label="일차 선택"></div>
+          <div id="routeWarning" class="route-warning" hidden></div>
+          <div id="scheduleList" class="schedule-list"></div>
+
+          <section class="planner-section" data-collapsible-section>
+            <div class="section-title">
+              <h2 data-i18n="section.favorites">찜한 장소</h2>
+              <span id="favoriteCount">0</span>
+            </div>
+            <div id="favoriteList" class="favorite-list"></div>
+          </section>
+
+          <section class="planner-section ai-section" data-collapsible-section>
+            <div class="section-title">
+              <h2 data-i18n="section.ai">AI 추천 초안</h2>
+              <span>beta</span>
+            </div>
+            <div class="ai-controls">
+              <div id="aiRegionPicker" class="custom-select" data-value="">
+                <button id="aiRegionButton" class="custom-select-button" type="button" aria-haspopup="listbox" aria-expanded="false" data-i18n="ai.regionAll">지역 전체</button>
+                <div id="aiRegionMenu" class="custom-select-menu" role="listbox" hidden></div>
+              </div>
+              <select id="aiPaceSelect">
+                <option value="balanced" data-i18n="ai.pace.balanced">균형</option>
+                <option value="dense" data-i18n="ai.pace.dense">촘촘히</option>
+                <option value="relaxed" data-i18n="ai.pace.relaxed">느긋하게</option>
+              </select>
+              <button id="aiSuggestButton" class="primary-command" type="button" data-i18n="ai.suggest">추천 넣기</button>
+            </div>
+            <p id="aiSummary" class="ai-summary" data-i18n="ai.summary.default">찜한 장소나 선택 지역을 기준으로 하루 초안을 만듭니다.</p>
+          </section>
+
+          <section class="planner-section cloud-section" hidden>
+            <div class="section-title">
+              <h2 data-i18n="section.cloud">클라우드 저장</h2>
+              <span id="cloudState" data-i18n="cloud.state.idle">대기</span>
+            </div>
+            <div class="cloud-controls">
+              <button id="cloudSaveButton" class="secondary-command" type="button" data-i18n="cloud.save">저장</button>
+              <button id="cloudLoadButton" class="secondary-command" type="button" data-i18n="cloud.load">불러오기</button>
+            </div>
+            <div class="cloud-share">
+              <span data-i18n="cloud.shareCode">공유 코드</span>
+              <code id="cloudShareCode" data-i18n="cloud.none">아직 없음</code>
+            </div>
+            <p id="cloudSummary" class="ai-summary" data-i18n="cloud.summary.default">Supabase 테이블을 만든 뒤 사용할 수 있습니다.</p>
+          </section>
+
+          <button id="clearPlanButton" class="danger-command" type="button" data-i18n="planner.clear">일정 초기화</button>
+        </aside>
+        <section id="routeHints" class="route-hints" aria-label="교통 이동 체크" data-i18n-aria-label="route.aria" hidden></section>
+        <div id="planCardModal" class="plan-card-modal" hidden>
+          <div class="plan-card-dialog" role="dialog" aria-modal="true" aria-labelledby="planCardDialogTitle">
+            <div class="region-dialog-header">
+              <div>
+                <p class="planner-kicker" data-i18n="plan.kicker">Plan Card</p>
+                <h2 id="planCardDialogTitle" data-i18n="plan.title">플랜카드 설정</h2>
+              </div>
+              <button id="closePlanCardModalButton" class="modal-close-button" type="button" title="닫기">×</button>
+            </div>
+            <div class="plan-card-form">
+              <label>
+                <span data-i18n="plan.field.title">제목</span>
+                <input id="planCardTitleInput" type="text" maxlength="40" />
+              </label>
+              <label>
+                <span data-i18n="plan.field.theme">테마</span>
+                <select id="planCardThemeSelect">
+                  <option value="clean" data-i18n="plan.theme.clean">깔끔한 여행표</option>
+                  <option value="ticket" data-i18n="plan.theme.ticket">티켓 감성</option>
+                  <option value="night" data-i18n="plan.theme.night">야간 지도</option>
+                </select>
+              </label>
+              <label>
+                <span data-i18n="plan.field.accent">포인트 색</span>
+                <input id="planCardAccentInput" type="color" />
+              </label>
+              <label>
+                <span data-i18n="plan.field.density">밀도</span>
+                <select id="planCardDensitySelect">
+                  <option value="comfortable" data-i18n="plan.density.comfortable">보기 편하게</option>
+                  <option value="compact" data-i18n="plan.density.compact">종이 절약</option>
+                </select>
+              </label>
+              <label class="plan-card-check">
+                <input id="planCardShowNotes" type="checkbox" />
+                <span data-i18n="plan.showNotes">장소 메모 표시</span>
+              </label>
+            </div>
+            <div class="plan-card-actions">
+              <button id="savePlanCardSettingsButton" class="secondary-command" type="button" data-i18n="plan.save">저장</button>
+              <button id="downloadPlanCardButton" class="primary-command" type="button" data-i18n="plan.download">다운로드</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script src="https://unpkg.com/maplibre-gl@5.9.0/dist/maplibre-gl.js"></script>
+    <script src="./src/config.js?v=6"></script>
+    <script src="./src/places.js?v=6"></script>
+    <script src="./src/attractions.js?v=8"></script>
+    <script src="./src/i18n.js?v=2"></script>
+    <script src="./src/map-providers.js?v=12"></script>
+    <script src="./src/google-translate.js?v=1"></script>
+    <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+    <script src="./src/bootstrap.js?v=2"></script>
+  </body>
+</html>
+
+
+
+
+
+
